@@ -41,7 +41,7 @@ Getting Started (Local Setup)
 
 1. Clone the repository:
 [Bash]
-  git clone <your-repository-url>
+  git clone https://github.com/KouhaiKo/CCIS-EventTracker.git
   cd ccis-event-tracker
 
 2. Install dependencies:
