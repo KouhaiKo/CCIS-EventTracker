@@ -7,7 +7,7 @@ import { pool } from './db.js';
 import { requireAuth, requireRole } from './middleware/auth.js';
 
 const app = express();
-app.use(cors({ origin: 'http://localhost:5173' }));
+app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
 app.use(express.json());
 
 app.post('/api/auth/register', async (req, res) => {
