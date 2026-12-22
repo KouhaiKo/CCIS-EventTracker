@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { apiFetch, setToken } from './lib/api';
 import {
   INITIAL_EVENTS,
   INITIAL_MODERATION_RECORDS,
@@ -25,17 +26,30 @@ import {
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [authScreen, setAuthScreen] = useState('login'); // 'login' | 'register'
+  const [authError, setAuthError] = useState('');
   const [activePage, setActivePage] = useState('discover');
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
 
   const [events, setEvents] = useState(INITIAL_EVENTS);
-  const [savedIds, setSavedIds] = useState([1, 2, 5]);
+  const [savedIds, setSavedIds] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [editingEvent, setEditingEvent] = useState(null);
   const [moderationRecords, setModerationRecords] = useState(
     INITIAL_MODERATION_RECORDS
   );
   const [toast, setToast] = useState('');
+
+  useEffect(() => {
+    async function loadEvents() {
+      try {
+        const data = await apiFetch('/events');
+        setEvents(data);
+      } catch (err) {
+        console.error('Failed to load events:', err.message);
+      }
+    }
+    loadEvents();
+  }, []);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -45,11 +59,74 @@ export default function App() {
   // Auth Handlers
   const handleLoginSuccess = (profile) => {
     setCurrentUser(profile);
-    setActivePage(profile.defaultPage);
-    showToast(`Signed in as ${profile.name} (${profile.roleLabel})`);
+    setActivePage(profile.defaultPage || 'discover');
+    showToast(
+      `Signed in as ${profile.name || profile.full_name} (${profile.roleLabel || profile.role
+      })`
+    );
+  };
+
+  const handleLogin = async (email, password, role) => {
+    setAuthError('');
+    try {
+      const data = await apiFetch('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, role }),
+      });
+      setToken(data.token);
+      handleLoginSuccess({
+        ...data.user,
+        name: data.user.full_name,
+        roleLabel: data.user.role,
+        defaultPage:
+          data.user.role === 'LSG_ADMIN'
+            ? 'lsg-dashboard'
+            : data.user.role === 'ORG_ADMIN'
+              ? 'org-dashboard'
+              : 'discover',
+      });
+    } catch (err) {
+      const message =
+        err.message === 'Invalid credentials.'
+          ? 'Incorrect email or password.'
+          : err.message || 'Incorrect email or password.';
+      setAuthError(message);
+      showToast(message);
+    }
+  };
+
+  const handleRegister = async ({
+    email,
+    password,
+    fullName,
+    studentNumber,
+    program,
+  }) => {
+    try {
+      const data = await apiFetch('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          email,
+          password,
+          fullName,
+          studentNumber,
+          program,
+        }),
+      });
+      setToken(data.token);
+      handleLoginSuccess({
+        ...data.user,
+        name: data.user.full_name,
+        roleLabel: data.user.role,
+        defaultPage: 'discover',
+      });
+    } catch (err) {
+      showToast(err.message);
+    }
   };
 
   const handleSignOut = () => {
+    setToken(null);
     setCurrentUser(null);
     setAuthScreen('login');
     setIsAccountModalOpen(false);
@@ -76,19 +153,39 @@ export default function App() {
   };
 
   // Org Admin Create / Edit / Cancel
-  const handleSubmitOrgEvent = (submittedEvent) => {
-    setEvents((prev) => {
-      const exists = prev.some((e) => e.id === submittedEvent.id);
-      if (exists) {
-        return prev.map((e) =>
-          e.id === submittedEvent.id ? submittedEvent : e
-        );
-      }
-      return [submittedEvent, ...prev];
-    });
-    setEditingEvent(null);
-    setActivePage('org-events');
-    showToast('Listing submitted for LSG Super Admin review.');
+  const handleSubmitOrgEvent = async (submittedEvent) => {
+    try {
+      const saved = await apiFetch('/events', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: submittedEvent.title,
+          subtitle: submittedEvent.subtitle || '',
+          category: submittedEvent.category,
+          eventDate: submittedEvent.date || submittedEvent.eventDate || submittedEvent.event_date,
+          startTime: submittedEvent.startTime || submittedEvent.start_time,
+          endTime: submittedEvent.endTime || submittedEvent.end_time,
+          venue: submittedEvent.venue,
+          description: submittedEvent.description,
+          notes: submittedEvent.notes || '',
+          contactPerson: submittedEvent.contactPerson || submittedEvent.contact_person || currentUser?.name || '',
+          contactRole: submittedEvent.contactRole || submittedEvent.contact_role || 'Organization Admin',
+          contactEmail: submittedEvent.contactEmail || submittedEvent.contact_email || currentUser?.email || '',
+        }),
+      });
+
+      setEvents((prev) => {
+        const exists = prev.some((e) => e.id === saved.id);
+        if (exists) {
+          return prev.map((e) => (e.id === saved.id ? saved : e));
+        }
+        return [saved, ...prev];
+      });
+      setEditingEvent(null);
+      setActivePage('org-events');
+      showToast('Listing submitted for LSG Super Admin review.');
+    } catch (err) {
+      showToast(err.message);
+    }
   };
 
   const handleCancelOrgEvent = (eventId, reason) => {
@@ -107,48 +204,72 @@ export default function App() {
   };
 
   // LSG Super Admin Approve / Remove
-  const handleApproveEvent = (eventId) => {
-    const target = events.find((e) => e.id === eventId);
-    setEvents((prev) =>
-      prev.map((ev) => (ev.id === eventId ? { ...ev, status: 'Active' } : ev))
-    );
-    if (target) {
+  const handleApproveEvent = async (eventId) => {
+    try {
+      const updated = await apiFetch(`/events/${eventId}/moderate`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          action: 'Approved',
+          reason: 'Schedule and organizer details verified.',
+        }),
+      });
+
+      setEvents((prev) =>
+        prev.map((ev) => (ev.id === eventId ? { ...ev, ...updated } : ev))
+      );
       setModerationRecords((prev) => [
         {
           id: Date.now(),
-          timestamp: 'Oct 11, 2026',
-          eventTitle: target.title,
-          reviewer: `${currentUser?.name || 'Rofe Love'} · LSG Super Admin`,
+          timestamp: new Date().toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          }),
+          eventTitle: updated.title,
+          reviewer: `${currentUser?.name || currentUser?.full_name || 'Rofe Love'} · LSG Super Admin`,
           reason: 'Schedule and organizer details verified.',
           action: 'Approved',
         },
         ...prev,
       ]);
+      showToast('Event approved and published to public feed.');
+    } catch (err) {
+      showToast(err.message);
     }
-    showToast('Event approved and published to public feed.');
   };
 
-  const handleRemoveEvent = (eventId, reason) => {
-    const target = events.find((e) => e.id === eventId);
-    setEvents((prev) =>
-      prev.map((ev) =>
-        ev.id === eventId ? { ...ev, status: 'Removed' } : ev
-      )
-    );
-    if (target) {
+  const handleRemoveEvent = async (eventId, reason) => {
+    try {
+      const updated = await apiFetch(`/events/${eventId}/moderate`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          action: 'Removed',
+          reason,
+        }),
+      });
+
+      setEvents((prev) =>
+        prev.map((ev) => (ev.id === eventId ? { ...ev, ...updated } : ev))
+      );
       setModerationRecords((prev) => [
         {
           id: Date.now(),
-          timestamp: 'Oct 11, 2026',
-          eventTitle: target.title,
-          reviewer: `${currentUser?.name || 'Rofe Love'} · LSG Super Admin`,
+          timestamp: new Date().toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          }),
+          eventTitle: updated.title,
+          reviewer: `${currentUser?.name || currentUser?.full_name || 'Rofe Love'} · LSG Super Admin`,
           reason,
           action: 'Removed',
         },
         ...prev,
       ]);
+      showToast('Listing removed and moderation record saved.');
+    } catch (err) {
+      showToast(err.message);
     }
-    showToast('Listing removed and moderation record saved.');
   };
 
   return (
@@ -168,15 +289,19 @@ export default function App() {
       />
 
       {!currentUser ? (
-        <main className="flex-1">
+        <main className="flex-1 min-w-0">
           {authScreen === 'login' ? (
             <LoginView
-              onLoginSuccess={handleLoginSuccess}
-              onSwitchToRegister={() => setAuthScreen('register')}
+              onLogin={handleLogin}
+              authError={authError}
+              onSwitchToRegister={() => {
+                setAuthError('');
+                setAuthScreen('register');
+              }}
             />
           ) : (
             <RegisterView
-              onRegisterSuccess={handleLoginSuccess}
+              onRegister={handleRegister}
               onSwitchToLogin={() => setAuthScreen('login')}
             />
           )}
@@ -194,7 +319,7 @@ export default function App() {
             onSignOut={handleSignOut}
           />
 
-          <main className="flex-1 p-6 sm:p-10 bg-white">
+          <main className="flex-1 p-4 sm:p-6 md:p-10 bg-white min-w-0">
             {activePage === 'discover' && (
               <DiscoverEventsView
                 events={events}

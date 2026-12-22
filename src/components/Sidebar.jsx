@@ -42,7 +42,7 @@ export default function Sidebar({
                     {currentUser.workspaceLabel}
                 </div>
 
-                <nav className="flex md:flex-col gap-1 overflow-x-auto">
+                <nav className="-mx-4 px-4 md:mx-0 md:px-0 flex md:flex-col gap-1 overflow-x-auto md:overflow-visible">
                     {links.map((item) => {
                         const Icon = item.icon;
                         const isActive =
@@ -53,8 +53,8 @@ export default function Sidebar({
                                 key={item.id}
                                 onClick={() => onNavigate(item.id)}
                                 className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer whitespace-nowrap ${isActive
-                                        ? 'bg-[#EAF4EE] text-[#185C37] font-semibold'
-                                        : 'text-gray-600 hover:bg-gray-50'
+                                    ? 'bg-[#EAF4EE] text-[#185C37] font-semibold'
+                                    : 'text-gray-600 hover:bg-gray-50'
                                     }`}
                             >
                                 <span className="flex items-center gap-2.5">
@@ -85,10 +85,10 @@ export default function Sidebar({
                 </div>
             </div>
 
-            <div className="hidden md:block pt-4">
+            <div className="pt-4">
                 <button
                     onClick={onSignOut}
-                    className="flex items-center gap-2.5 px-3 py-2 text-sm text-gray-600 hover:text-gray-900 cursor-pointer"
+                    className="w-full md:w-auto flex items-center gap-2.5 px-3 py-2 text-sm text-gray-600 hover:text-gray-900 cursor-pointer"
                 >
                     <LogOut className="w-4 h-4" />
                     Sign out

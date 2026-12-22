@@ -35,7 +35,6 @@ export function OrgEventsView({
     const [statusInput, setStatusInput] = useState('All statuses');
     const [appliedStatus, setAppliedStatus] = useState('All statuses');
 
-    // Inline cancellation confirmation state
     const [cancellingEvent, setCancellingEvent] = useState(null);
     const [cancelReason, setCancelReason] = useState(
         'Venue no longer available.'
@@ -49,7 +48,7 @@ export function OrgEventsView({
     ).length;
 
     const filteredEvents = orgEvents.filter((ev) => {
-        const matchesSearch = ev.title
+        const matchesSearch = (ev.title || '')
             .toLowerCase()
             .includes(searchInput.toLowerCase());
         const normalizedStatus =
@@ -157,8 +156,53 @@ export function OrgEventsView({
                 </div>
             </div>
 
-            {/* Organization Events Table */}
-            <div className="mt-5 border-b border-gray-200 overflow-x-auto">
+            {/* Mobile cards */}
+            <div className="mt-5 sm:hidden space-y-3">
+                {filteredEvents.length === 0 ? (
+                    <div className="border border-dashed border-gray-300 rounded-xl p-6 text-center text-xs text-gray-500">
+                        No events match your filters.
+                    </div>
+                ) : (
+                    filteredEvents.map((ev) => (
+                        <div key={ev.id} className="border border-gray-200 rounded-xl p-4 bg-white">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="font-bold text-gray-900 text-sm">{ev.title}</div>
+                                <StatusBadge status={ev.status} />
+                            </div>
+                            <div className="text-xs text-gray-500 mt-1">
+                                {ev.category} · {ev.venue}
+                            </div>
+                            <div className="text-xs text-gray-500 mt-1">
+                                {ev.shortDate || ev.event_date || 'Date not set'}
+                                {(ev.startTime || ev.endTime) && ' · '}
+                                {ev.startTime}
+                                {ev.endTime && ` – ${ev.endTime}`}
+                            </div>
+                            <div className="mt-3 flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => onOpenEdit(ev)}
+                                    className="flex-1 py-2 rounded-lg border border-gray-300 text-xs font-semibold text-gray-800 cursor-pointer"
+                                >
+                                    Edit
+                                </button>
+                                {ev.status !== 'Cancelled' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleTriggerCancel(ev)}
+                                        className="flex-1 py-2 rounded-lg border border-red-200 text-xs font-semibold text-red-700 cursor-pointer"
+                                    >
+                                        Cancel
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    ))
+                )}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden sm:block mt-5 border-b border-gray-200 overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-[#F4F6F5] text-[11px] font-bold tracking-wider text-gray-500 uppercase">
@@ -214,7 +258,7 @@ export function OrgEventsView({
                 </table>
             </div>
 
-            {/* Inline Cancel Confirmation Section (matches screenshot) */}
+            {/* Inline Cancel Confirmation */}
             {cancellingEvent && (
                 <div className="mt-7 pt-2">
                     <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
@@ -299,7 +343,6 @@ export function CreateEditEventView({
         editingEvent ? editingEvent.contactEmail : 'sites.ccis@example.edu'
     );
 
-    // Simulated connection alert toggle matching your Figma state
     const [showConnectionAlert, setShowConnectionAlert] = useState(true);
 
     const handleSubmit = (e) => {
@@ -343,7 +386,6 @@ export function CreateEditEventView({
                 review.
             </p>
 
-            {/* Optional Connection Warning Banner from Figma */}
             {showConnectionAlert && (
                 <div className="mt-5 rounded-xl bg-[#FDF5E6] border border-[#F3DFB9] p-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-start gap-3">
@@ -372,7 +414,6 @@ export function CreateEditEventView({
                 onSubmit={handleSubmit}
                 className="mt-7 grid grid-cols-1 lg:grid-cols-12 gap-8"
             >
-                {/* Main Left Form Column */}
                 <div className="lg:col-span-8 space-y-5">
                     <div>
                         <h2 className="text-base font-bold text-gray-900">
@@ -485,7 +526,6 @@ export function CreateEditEventView({
                         />
                     </div>
 
-                    {/* Organizer Details */}
                     <div className="pt-3">
                         <h2 className="text-base font-bold text-gray-900">
                             Organizer details
@@ -532,7 +572,6 @@ export function CreateEditEventView({
                         </p>
                     </div>
 
-                    {/* Form Action Buttons */}
                     <div className="pt-3 flex justify-end gap-3">
                         <button
                             type="button"
@@ -551,7 +590,6 @@ export function CreateEditEventView({
                     </div>
                 </div>
 
-                {/* Right Guidance Sidebar */}
                 <div className="lg:col-span-4 space-y-6">
                     <div>
                         <h3 className="text-sm font-bold text-gray-900">

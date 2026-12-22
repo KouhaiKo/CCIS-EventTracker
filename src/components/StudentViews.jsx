@@ -10,6 +10,12 @@ import {
     ChevronLeft,
     ChevronRight,
     Compass,
+    Code2,
+    Cpu,
+    Palette,
+    Trophy,
+    Users,
+    Sparkles,
 } from 'lucide-react';
 
 function StatusBadge({ status }) {
@@ -34,6 +40,69 @@ function StatusBadge({ status }) {
     );
 }
 
+const ORG_STYLES = {
+    SITEs: {
+        gradient: 'from-[#185C37] to-[#2E9E63]',
+        ring: 'ring-[#185C37]/25',
+        label: 'SITE',
+        icon: Code2,
+    },
+    ISS: {
+        gradient: 'from-sky-600 to-cyan-400',
+        ring: 'ring-sky-500/25',
+        label: 'ISS',
+        icon: Cpu,
+    },
+    CSS: {
+        gradient: 'from-amber-500 to-orange-400',
+        ring: 'ring-amber-500/25',
+        label: 'CSS',
+        icon: Palette,
+    },
+};
+
+const CATEGORY_FALLBACK = {
+    Academic: { gradient: 'from-indigo-600 to-violet-500', ring: 'ring-indigo-500/25', icon: Sparkles },
+    Sports: { gradient: 'from-rose-600 to-orange-500', ring: 'ring-rose-500/25', icon: Trophy },
+    Social: { gradient: 'from-fuchsia-600 to-pink-500', ring: 'ring-fuchsia-500/25', icon: Users },
+    'Org-specific': { gradient: 'from-teal-600 to-emerald-500', ring: 'ring-teal-500/25', icon: Users },
+};
+
+function getOrgStyle(organizer, category) {
+    const key = (organizer || '').trim();
+    if (ORG_STYLES[key]) return ORG_STYLES[key];
+
+    const cat = CATEGORY_FALLBACK[category] || {
+        gradient: 'from-slate-600 to-slate-400',
+        ring: 'ring-slate-500/25',
+        icon: Sparkles,
+    };
+
+    return {
+        ...cat,
+        label: (key || category || 'CC').slice(0, 3).toUpperCase(),
+    };
+}
+
+function EventLogo({ organizer, category, size = 'md' }) {
+    const style = getOrgStyle(organizer, category);
+    const Icon = style.icon;
+
+    const sizeClasses =
+        size === 'sm'
+            ? 'w-8 h-8 text-[10px] rounded-lg'
+            : 'w-11 h-11 text-xs rounded-xl';
+
+    return (
+        <div
+            title={`${organizer || 'CCIS'} · ${category || 'Event'}`}
+            className={`${sizeClasses} bg-gradient-to-br ${style.gradient} ring-1 ${style.ring} text-white font-extrabold tracking-tight flex items-center justify-center shrink-0 select-none shadow-sm`}
+        >
+            <Icon className={size === 'sm' ? 'w-4 h-4' : 'w-5 h-5'} />
+        </div>
+    );
+}
+
 /* 1. DISCOVER CCIS EVENTS VIEW */
 export function DiscoverEventsView({
     events,
@@ -48,6 +117,7 @@ export function DiscoverEventsView({
     const [orgInput, setOrgInput] = useState('All organizations');
     const [fromInput, setFromInput] = useState('Oct 1, 2026');
     const [toInput, setToInput] = useState('Oct 31, 2026');
+    const [showFilters, setShowFilters] = useState(false);
 
     const [appliedFilters, setAppliedFilters] = useState({
         search: '',
@@ -57,7 +127,6 @@ export function DiscoverEventsView({
         to: 'Oct 31, 2026',
     });
 
-    // Public student feed shows Active and Cancelled listings
     const publicEvents = events.filter(
         (e) => e.status === 'Active' || e.status === 'Cancelled'
     );
@@ -65,9 +134,9 @@ export function DiscoverEventsView({
     const filteredEvents = publicEvents.filter((ev) => {
         const q = (searchInput || appliedFilters.search).toLowerCase();
         const matchesSearch =
-            ev.title.toLowerCase().includes(q) ||
-            ev.venue.toLowerCase().includes(q) ||
-            ev.organizer.toLowerCase().includes(q);
+            (ev.title || '').toLowerCase().includes(q) ||
+            (ev.venue || '').toLowerCase().includes(q) ||
+            (ev.organizer || '').toLowerCase().includes(q);
         const matchesCat =
             appliedFilters.category === 'All categories' ||
             ev.category === appliedFilters.category;
@@ -124,8 +193,19 @@ export function DiscoverEventsView({
                 />
             </div>
 
+            {/* Mobile filter toggle */}
+            <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                className="sm:hidden mt-4 w-full py-2.5 rounded-lg border border-gray-300 text-xs font-semibold text-[#185C37] cursor-pointer"
+            >
+                {showFilters ? 'Hide filters' : 'Show filters'}
+            </button>
+
             {/* Filter Controls */}
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+            <div
+                className={`${showFilters ? 'grid' : 'hidden'} sm:grid mt-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end`}
+            >
                 <div className="lg:col-span-3">
                     <label className="block text-xs font-semibold text-gray-800 mb-1.5">
                         Category
@@ -233,18 +313,8 @@ export function DiscoverEventsView({
                             className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                         >
                             <div className="flex items-start gap-4">
-                                {/* Date Badge Box */}
-                                <div className="w-14 h-16 rounded-xl bg-[#F4F6F5] flex flex-col items-center justify-center shrink-0">
-                                    <span className="text-[10px] font-bold tracking-wider text-[#185C37] uppercase">
-                                        {ev.month}
-                                    </span>
-                                    <span className="text-lg font-extrabold text-gray-900 leading-tight">
-                                        {ev.day}
-                                    </span>
-                                    <span className="text-[11px] text-gray-500">{ev.weekday}</span>
-                                </div>
+                                <EventLogo organizer={ev.organizer} category={ev.category} />
 
-                                {/* Main Event Info */}
                                 <div>
                                     <div className="flex items-center gap-2 text-xs text-gray-500">
                                         <span>
@@ -320,6 +390,50 @@ export function DiscoverEventsView({
 }
 
 /* 2. COLLEGE CALENDAR VIEW */
+function normalizeEvent(ev) {
+    const rawDate = ev?.event_date || ev?.date || '';
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(rawDate));
+    const parsed = match
+        ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+        : null;
+
+    return {
+        ...ev,
+        month:
+            ev?.month ||
+            (parsed
+                ? parsed.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase()
+                : ''),
+        day: ev?.day ?? (parsed ? parsed.getUTCDate() : ''),
+        weekday:
+            ev?.weekday ||
+            (parsed ? parsed.toLocaleString('en-US', { weekday: 'short', timeZone: 'UTC' }) : ''),
+        shortDate:
+            ev?.shortDate ||
+            (parsed
+                ? parsed.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                    timeZone: 'UTC',
+                })
+                : ''),
+        fullDate:
+            ev?.fullDate ||
+            (parsed
+                ? parsed.toLocaleDateString('en-US', {
+                    month: 'long',
+                    day: 'numeric',
+                    year: 'numeric',
+                    timeZone: 'UTC',
+                })
+                : ''),
+        startTime: ev?.startTime || ev?.start_time || '',
+        endTime: ev?.endTime || ev?.end_time || '',
+        lastUpdated: ev?.lastUpdated || ev?.last_updated_at || '',
+    };
+}
+
 export function CalendarView({
     events,
     onViewDetails,
@@ -329,7 +443,9 @@ export function CalendarView({
     const [orgFilter, setOrgFilter] = useState('All organizations');
     const [selectedDay, setSelectedDay] = useState(14);
 
-    const publicEvents = events.filter((ev) => {
+    const normalizedEvents = (Array.isArray(events) ? events : []).map(normalizeEvent);
+
+    const publicEvents = normalizedEvents.filter((ev) => {
         if (ev.status !== 'Active' && ev.status !== 'Cancelled') return false;
         const catOk =
             categoryFilter === 'All categories' || ev.category === categoryFilter;
@@ -438,8 +554,39 @@ export function CalendarView({
                 </button>
             </div>
 
-            {/* Calendar Grid */}
-            <div className="mt-4 border border-gray-200 rounded-xl overflow-hidden">
+            {/* Mobile agenda (visible < 640px) */}
+            <div className="mt-4 sm:hidden space-y-2">
+                {publicEvents.length === 0 ? (
+                    <div className="border border-dashed border-gray-300 rounded-xl p-6 text-center text-xs text-gray-500">
+                        No events for this filter.
+                    </div>
+                ) : (
+                    publicEvents
+                        .slice()
+                        .sort((a, b) => Number(a.day) - Number(b.day))
+                        .map((ev) => (
+                            <div
+                                key={ev.id}
+                                onClick={() => onViewDetails(ev)}
+                                className="border border-gray-200 rounded-xl p-3 flex items-start justify-between gap-3 cursor-pointer"
+                            >
+                                <div>
+                                    <div className="text-xs font-semibold text-[#185C37]">
+                                        {ev.weekday}, {ev.shortDate}
+                                    </div>
+                                    <div className="text-sm font-bold text-gray-900 mt-0.5">{ev.title}</div>
+                                    <div className="text-xs text-gray-500 mt-0.5">
+                                        {ev.startTime} – {ev.endTime} · {ev.venue}
+                                    </div>
+                                </div>
+                                <StatusBadge status={ev.status} />
+                            </div>
+                        ))
+                )}
+            </div>
+
+            {/* Calendar Grid (visible >= 640px) */}
+            <div className="hidden sm:block mt-4 border border-gray-200 rounded-xl overflow-hidden">
                 <div className="grid grid-cols-7 bg-[#F4F6F5] border-b border-gray-200 text-center text-xs font-semibold text-gray-600 py-2.5">
                     <div>Mon</div>
                     <div>Tue</div>
@@ -506,7 +653,7 @@ export function CalendarView({
                 <div className="mt-6 pt-5 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <div className="text-[11px] font-bold tracking-wider text-[#185C37] uppercase">
-                            {previewEvent.fullDate.replace(', 2026', '')}
+                            {(previewEvent.fullDate || '').replace(', 2026', '')}
                         </div>
                         <div className="text-base font-bold text-gray-900 mt-0.5">
                             {previewEvent.title}
@@ -592,15 +739,7 @@ export function SavedEventsView({
                             className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                         >
                             <div className="flex items-start gap-4">
-                                <div className="w-14 h-16 rounded-xl bg-[#F4F6F5] flex flex-col items-center justify-center shrink-0">
-                                    <span className="text-[10px] font-bold tracking-wider text-[#185C37] uppercase">
-                                        {ev.month}
-                                    </span>
-                                    <span className="text-lg font-extrabold text-gray-900 leading-tight">
-                                        {ev.day}
-                                    </span>
-                                    <span className="text-[11px] text-gray-500">{ev.weekday}</span>
-                                </div>
+                                <EventLogo organizer={ev.organizer} category={ev.category} />
 
                                 <div>
                                     <div className="flex items-center gap-2 text-xs text-gray-500">
@@ -722,9 +861,7 @@ export function EventDetailsView({
                         Organizer details
                     </h2>
                     <div className="mt-3 flex items-start gap-3.5">
-                        <div className="w-11 h-11 rounded-xl bg-[#EAF4EE] text-[#185C37] font-bold text-xs flex items-center justify-center shrink-0">
-                            {event.organizer}
-                        </div>
+                        <EventLogo organizer={event.organizer} category={event.category} />
                         <div>
                             <div className="text-sm font-bold text-gray-900">
                                 {event.organizer}

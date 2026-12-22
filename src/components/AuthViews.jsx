@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Calendar, Bookmark, ShieldCheck } from 'lucide-react';
-import { ROLE_PROFILES } from '../data/mockData';
 
 function LeftMarketingColumn() {
     return (
@@ -59,10 +58,11 @@ function LeftMarketingColumn() {
     );
 }
 
-export function LoginView({ onLoginSuccess, onSwitchToRegister }) {
+export function LoginView({ onLogin, authError, onSwitchToRegister }) {
     const [selectedRole, setSelectedRole] = useState('STUDENT');
-    const [email, setEmail] = useState(ROLE_PROFILES.STUDENT.email);
-    const [password, setPassword] = useState('••••••••••••');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
 
     const roleOptions = [
         { key: 'STUDENT', label: 'Student', badge: 'Student' },
@@ -72,12 +72,17 @@ export function LoginView({ onLoginSuccess, onSwitchToRegister }) {
 
     const handleRoleSelect = (roleKey) => {
         setSelectedRole(roleKey);
-        setEmail(ROLE_PROFILES[roleKey].email);
+        setError('');
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        onLoginSuccess(ROLE_PROFILES[selectedRole]);
+        if (!email.trim() || !password) {
+            setError('Please enter your email and password.');
+            return;
+        }
+        setError('');
+        await onLogin(email.trim(), password, selectedRole);
     };
 
     const activeBadge =
@@ -86,7 +91,9 @@ export function LoginView({ onLoginSuccess, onSwitchToRegister }) {
     return (
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
-                <LeftMarketingColumn />
+                <div className="hidden lg:block">
+                    <LeftMarketingColumn />
+                </div>
 
                 <div className="w-full max-w-md mx-auto lg:mx-0">
                     <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
@@ -163,15 +170,27 @@ export function LoginView({ onLoginSuccess, onSwitchToRegister }) {
                                 required
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
+                                placeholder="Enter your password"
                                 className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm text-gray-900 focus:outline-none focus:border-[#185C37]"
                             />
                         </div>
+
+                        {error && <p className="text-xs text-red-600 font-medium">{error}</p>}
 
                         {/* Help Banner */}
                         <div className="rounded-lg bg-[#F4F6F5] px-3.5 py-2.5 text-xs text-gray-500">
                             Need help accessing your account? Contact your CCIS organization
                             administrator.
                         </div>
+
+                        {(error || authError) && (
+                            <div
+                                role="alert"
+                                className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 font-medium"
+                            >
+                                {error || authError}
+                            </div>
+                        )}
 
                         {/* Sign In Button */}
                         <button
@@ -203,31 +222,37 @@ export function LoginView({ onLoginSuccess, onSwitchToRegister }) {
     );
 }
 
-export function RegisterView({ onRegisterSuccess, onSwitchToLogin }) {
-    const [firstName, setFirstName] = useState('Julius');
-    const [lastName, setLastName] = useState('Reyes');
-    const [studentNumber, setStudentNumber] = useState('251-01873');
+export function RegisterView({ onRegister, onSwitchToLogin }) {
+    const [firstName, setFirstName] = useState('');
+    const [lastName, setLastName] = useState('');
+    const [studentNumber, setStudentNumber] = useState('');
     const [program, setProgram] = useState('BS Computer Science');
     const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('••••••••••••');
-    const [confirmPassword, setConfirmPassword] = useState('••••••••••••');
+    const [password, setPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
     const [agreed, setAgreed] = useState(false);
     const [error, setError] = useState('');
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         if (!agreed) {
             setError('Please agree to the acceptable use and privacy policies.');
             return;
         }
+        if (password.length < 8) {
+            setError('Password must be at least 8 characters.');
+            return;
+        }
+        if (password !== confirmPassword) {
+            setError('Passwords do not match.');
+            return;
+        }
         setError('');
-        const initials = `${firstName.charAt(0) || 'J'}${lastName.charAt(0) || 'R'}`.toUpperCase();
-        onRegisterSuccess({
-            ...ROLE_PROFILES.STUDENT,
-            name: `${firstName} ${lastName}`.trim(),
-            initials,
-            email: email || 'julius.reyes@carsu.edu.ph',
-            studentNumber,
+        await onRegister({
+            email: email.trim(),
+            password,
+            fullName: `${firstName} ${lastName}`.trim(),
+            studentNumber: studentNumber.trim(),
             program,
         });
     };
@@ -235,7 +260,9 @@ export function RegisterView({ onRegisterSuccess, onSwitchToLogin }) {
     return (
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
-                <LeftMarketingColumn />
+                <div className="hidden lg:block">
+                    <LeftMarketingColumn />
+                </div>
 
                 <div className="w-full max-w-md mx-auto lg:mx-0">
                     <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
@@ -257,6 +284,7 @@ export function RegisterView({ onRegisterSuccess, onSwitchToLogin }) {
                                     required
                                     value={firstName}
                                     onChange={(e) => setFirstName(e.target.value)}
+                                    placeholder="Julius"
                                     className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm text-gray-900 focus:outline-none focus:border-[#185C37]"
                                 />
                             </div>
@@ -269,6 +297,7 @@ export function RegisterView({ onRegisterSuccess, onSwitchToLogin }) {
                                     required
                                     value={lastName}
                                     onChange={(e) => setLastName(e.target.value)}
+                                    placeholder="Reyes"
                                     className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm text-gray-900 focus:outline-none focus:border-[#185C37]"
                                 />
                             </div>
@@ -335,6 +364,7 @@ export function RegisterView({ onRegisterSuccess, onSwitchToLogin }) {
                                     required
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
+                                    placeholder="At least 8 chars"
                                     className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm text-gray-900 focus:outline-none focus:border-[#185C37]"
                                 />
                             </div>
@@ -347,6 +377,7 @@ export function RegisterView({ onRegisterSuccess, onSwitchToLogin }) {
                                     required
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
+                                    placeholder="Repeat password"
                                     className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm text-gray-900 focus:outline-none focus:border-[#185C37]"
                                 />
                             </div>

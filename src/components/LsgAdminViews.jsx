@@ -67,19 +67,19 @@ export function LsgModerationView({
             </div>
 
             {/* Main Two-Column Moderation Workspace */}
-            <div className="mt-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="mt-7 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
                 {/* Left Queue Column */}
                 <div className="lg:col-span-6">
-                    <div className="flex items-center gap-5 border-b border-gray-200 pb-2.5 text-xs">
-                        <span className="font-bold text-[#185C37]">
+                    <div className="flex items-center gap-5 border-b border-gray-200 pb-2.5 text-xs overflow-x-auto whitespace-nowrap">
+                        <span className="font-bold text-[#185C37] shrink-0">
                             Pending review ({pendingEvents.length})
                         </span>
                         <button
                             type="button"
                             onClick={onSwitchToAllListings}
-                            className="text-gray-500 hover:text-gray-900 cursor-pointer"
+                            className="text-gray-500 hover:text-gray-900 cursor-pointer shrink-0"
                         >
-                            All listings ({events.length - 2})
+                            All listings ({events.length})
                         </button>
                     </div>
 
@@ -111,17 +111,26 @@ export function LsgModerationView({
                                 return (
                                     <div
                                         key={ev.id}
-                                        onClick={() => setSelectedId(ev.id)}
+                                        onClick={() => {
+                                            setSelectedId(ev.id);
+                                            if (window.innerWidth < 1024) {
+                                                requestAnimationFrame(() => {
+                                                    document
+                                                        .getElementById('review-card')
+                                                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                                });
+                                            }
+                                        }}
                                         className={`rounded-xl border p-4 transition cursor-pointer ${isSelected
-                                                ? 'border-[#185C37] bg-[#F4F9F6]'
-                                                : 'border-gray-200 bg-white hover:border-gray-300'
+                                            ? 'border-[#185C37] bg-[#F4F9F6]'
+                                            : 'border-gray-200 bg-white hover:border-gray-300'
                                             }`}
                                     >
                                         <div className="flex items-center justify-between text-xs">
                                             <span className="text-gray-500">
                                                 {ev.organizer} · {ev.category}
                                             </span>
-                                            <span className="bg-amber-50 text-amber-800 font-semibold px-2.5 py-0.5 rounded-md">
+                                            <span className="bg-amber-50 text-amber-800 font-semibold px-2.5 py-0.5 rounded-md shrink-0">
                                                 Pending Request
                                             </span>
                                         </div>
@@ -130,8 +139,12 @@ export function LsgModerationView({
                                             {ev.title}
                                         </div>
                                         <div className="text-xs text-gray-500 mt-1">
-                                            {ev.weekday}, {ev.shortDate.replace(', 2026', '')} ·{' '}
-                                            {ev.startTime} – {ev.endTime}
+                                            {ev.weekday}
+                                            {(ev.shortDate || ev.event_date) &&
+                                                `, ${(ev.shortDate || ev.event_date).replace(', 2026', '')}`}
+                                            {(ev.startTime || ev.endTime) && ' · '}
+                                            {ev.startTime}
+                                            {ev.endTime && ` – ${ev.endTime}`}
                                         </div>
                                         <div className="text-xs text-gray-500 mt-0.5">
                                             {ev.venue}
@@ -139,7 +152,7 @@ export function LsgModerationView({
 
                                         <div className="mt-3 flex items-center justify-between text-xs">
                                             <span className="text-gray-400">
-                                                Submitted {ev.submittedDate || 'Oct 10, 2026'}
+                                                Submitted {ev.submittedDate || ev.submitted_at || 'Oct 10, 2026'}
                                             </span>
                                             <span className="font-semibold text-[#185C37] inline-flex items-center gap-1">
                                                 {isSelected ? (
@@ -167,7 +180,7 @@ export function LsgModerationView({
                 </div>
 
                 {/* Right Review & Action Card */}
-                <div className="lg:col-span-6">
+                <div id="review-card" className="lg:col-span-6">
                     {selectedEvent ? (
                         <div className="border border-gray-200 rounded-xl p-5 bg-white">
                             <div className="flex items-center justify-between">
@@ -187,8 +200,10 @@ export function LsgModerationView({
                                     {selectedEvent.category} · {selectedEvent.organizer}
                                 </div>
                                 <div>
-                                    {selectedEvent.fullDate} · {selectedEvent.startTime} –{' '}
-                                    {selectedEvent.endTime}
+                                    {selectedEvent.fullDate || selectedEvent.event_date}
+                                    {(selectedEvent.startTime || selectedEvent.endTime) && ' · '}
+                                    {selectedEvent.startTime}
+                                    {selectedEvent.endTime && ` – ${selectedEvent.endTime}`}
                                 </div>
                                 <div>{selectedEvent.venue}</div>
                             </div>
@@ -200,9 +215,9 @@ export function LsgModerationView({
                             <div className="text-xs text-gray-500 mt-4">
                                 <div>
                                     Organizer: {selectedEvent.organizer} ·{' '}
-                                    {selectedEvent.contactPerson}
+                                    {selectedEvent.contactPerson || selectedEvent.contact_person}
                                 </div>
-                                <div>{selectedEvent.contactEmail} · Sample contact</div>
+                                <div>{selectedEvent.contactEmail || selectedEvent.contact_email} · Sample contact</div>
                             </div>
 
                             <div className="mt-4">
@@ -281,7 +296,7 @@ export function LsgModerationView({
                             className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                         >
                             <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-8">
-                                <div className="text-xs text-gray-400 w-32 shrink-0">
+                                <div className="text-xs text-gray-400 sm:w-32 shrink-0">
                                     {rec.timestamp}
                                 </div>
                                 <div>
@@ -297,8 +312,8 @@ export function LsgModerationView({
 
                             <span
                                 className={`self-start sm:self-center text-[11px] font-semibold px-2.5 py-0.5 rounded-md ${rec.action === 'Approved'
-                                        ? 'bg-[#EAF4EE] text-[#185C37]'
-                                        : 'bg-red-50 text-red-700'
+                                    ? 'bg-[#EAF4EE] text-[#185C37]'
+                                    : 'bg-red-50 text-red-700'
                                     }`}
                             >
                                 {rec.action}
@@ -327,7 +342,7 @@ export function LsgAllListingsView({
         status === 'Active' ? 'Ongoing' : status;
 
     const filteredEvents = events.filter((ev) => {
-        const matchesSearch = ev.title
+        const matchesSearch = (ev.title || '')
             .toLowerCase()
             .includes(searchInput.toLowerCase());
         const matchesOrg =
@@ -386,10 +401,6 @@ export function LsgAllListingsView({
                 <div className="text-xs font-bold text-gray-900">
                     {filteredEvents.length} displayed rows
                 </div>
-                <div className="text-xs text-gray-500 mt-0.5">
-                    7 current listings + 1 removed archive + 1 illustrative finished
-                    example
-                </div>
             </div>
 
             {/* Search & Organization Filter */}
@@ -444,9 +455,9 @@ export function LsgAllListingsView({
                         key={tab.key}
                         type="button"
                         onClick={() => setStatusFilter(tab.key)}
-                        className={`px-3 py-1 rounded-md transition cursor-pointer ${statusFilter === tab.key
-                                ? 'bg-[#EAF4EE] text-[#185C37] font-semibold'
-                                : 'text-gray-600 hover:bg-gray-100'
+                        className={`px-3 py-1.5 rounded-md transition cursor-pointer ${statusFilter === tab.key
+                            ? 'bg-[#EAF4EE] text-[#185C37] font-semibold'
+                            : 'text-gray-600 hover:bg-gray-100'
                             }`}
                     >
                         {tab.label}
@@ -459,8 +470,97 @@ export function LsgAllListingsView({
                 awaiting moderation review.
             </p>
 
-            {/* Listings Table */}
-            <div className="mt-4 border-b border-gray-200 overflow-x-auto">
+            {/* Mobile cards */}
+            <div className="mt-4 sm:hidden space-y-3">
+                {filteredEvents.length === 0 ? (
+                    <div className="border border-dashed border-gray-300 rounded-xl p-6 text-center text-xs text-gray-500">
+                        No listings match your filters.
+                    </div>
+                ) : (
+                    filteredEvents.map((ev) => {
+                        const displayStatus = getDisplayStatus(ev.status);
+                        return (
+                            <div key={ev.id} className="border border-gray-200 rounded-xl p-4 bg-white">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <div className="font-bold text-gray-900 text-sm">{ev.title}</div>
+                                        <div className="text-xs text-gray-500 mt-0.5">{ev.venue}</div>
+                                        {ev.cancelNote && (
+                                            <div className="text-xs text-gray-400 mt-0.5">{ev.cancelNote}</div>
+                                        )}
+                                    </div>
+                                    <span
+                                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-md shrink-0 ${badgeStyle(displayStatus)}`}
+                                    >
+                                        {displayStatus}
+                                    </span>
+                                </div>
+
+                                <div className="text-xs text-gray-500 mt-2">
+                                    <div className="font-medium text-gray-800">
+                                        {ev.organizer}
+                                        {ev.category && ev.category !== 'Not recorded' ? ` · ${ev.category}` : ''}
+                                    </div>
+                                    <div className="mt-0.5">
+                                        {ev.shortDate || ev.event_date || 'Date not set'}
+                                        {ev.startTime ? ` · ${ev.startTime}–${ev.endTime}` : ' · Archived record'}
+                                    </div>
+                                </div>
+
+                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                    {ev.status === 'Pending Request' ? (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={onGoToModeration}
+                                                className="flex-1 py-2 rounded-lg border border-gray-300 text-xs font-semibold text-[#185C37] cursor-pointer"
+                                            >
+                                                Review
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => onApproveEvent(ev.id)}
+                                                className="flex-1 py-2 rounded-lg border border-gray-300 text-xs font-semibold text-gray-800 cursor-pointer"
+                                            >
+                                                Approve
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => onRemoveEvent(ev.id, 'Removed from All Listings.')}
+                                                className="flex-1 py-2 rounded-lg border border-red-200 text-xs font-semibold text-red-700 cursor-pointer"
+                                            >
+                                                Remove
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={() => onViewDetails(ev)}
+                                                className="flex-1 py-2 rounded-lg border border-gray-300 text-xs font-semibold text-[#185C37] cursor-pointer"
+                                            >
+                                                View record
+                                            </button>
+                                            {ev.status === 'Active' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onRemoveEvent(ev.id, 'Removed by LSG Super Admin.')}
+                                                    className="flex-1 py-2 rounded-lg border border-red-200 text-xs font-semibold text-red-700 cursor-pointer"
+                                                >
+                                                    Remove
+                                                </button>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden sm:block mt-4 border-b border-gray-200 overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-[#F4F6F5] text-[11px] font-bold tracking-wider text-gray-500 uppercase">
