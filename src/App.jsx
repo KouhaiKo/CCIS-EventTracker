@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch, setToken } from './lib/api';
+import { normalizeEvent } from './lib/normalize';
 import {
   INITIAL_EVENTS,
   INITIAL_MODERATION_RECORDS,
@@ -30,7 +31,7 @@ export default function App() {
   const [activePage, setActivePage] = useState('discover');
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
 
-  const [events, setEvents] = useState(INITIAL_EVENTS);
+  const [events, setEvents] = useState(INITIAL_EVENTS.map(normalizeEvent));
   const [savedIds, setSavedIds] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [editingEvent, setEditingEvent] = useState(null);
@@ -43,7 +44,7 @@ export default function App() {
     async function loadEvents() {
       try {
         const data = await apiFetch('/events');
-        setEvents(data);
+        setEvents(data.map(normalizeEvent));
       } catch (err) {
         console.error('Failed to load events:', err.message);
       }
@@ -74,15 +75,34 @@ export default function App() {
         body: JSON.stringify({ email, password, role }),
       });
       setToken(data.token);
+      const fullName = data.user.full_name || data.user.name || '';
+      const initials = fullName
+        .split(' ')
+        .filter(Boolean)
+        .map((p) => p[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
+      const orgName = data.user.org_name || data.user.orgName || undefined;
+      const workspaceLabel =
+        data.user.role === 'ORG_ADMIN'
+          ? `${orgName || 'ORG'} WORKSPACE`
+          : data.user.role === 'LSG_ADMIN'
+            ? 'COLLEGE ADMINISTRATION'
+            : 'STUDENT WORKSPACE';
+
       handleLoginSuccess({
         ...data.user,
-        name: data.user.full_name,
+        name: fullName,
+        initials,
         roleLabel: data.user.role,
+        orgName,
+        workspaceLabel,
         defaultPage:
           data.user.role === 'LSG_ADMIN'
-            ? 'lsg-dashboard'
+            ? 'lsg-moderation'
             : data.user.role === 'ORG_ADMIN'
-              ? 'org-dashboard'
+              ? 'org-events'
               : 'discover',
       });
     } catch (err) {
@@ -114,10 +134,21 @@ export default function App() {
         }),
       });
       setToken(data.token);
+      const name = data.user.full_name || data.user.name || '';
+      const initials = name
+        .split(' ')
+        .filter(Boolean)
+        .map((p) => p[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
       handleLoginSuccess({
         ...data.user,
-        name: data.user.full_name,
+        name,
+        initials,
         roleLabel: data.user.role,
+        orgName: data.user.org_name || data.user.orgName || undefined,
+        workspaceLabel: 'STUDENT WORKSPACE',
         defaultPage: 'discover',
       });
     } catch (err) {
@@ -135,15 +166,17 @@ export default function App() {
 
   // Student Bookmark Toggle
   const handleToggleSave = (eventId) => {
-    setSavedIds((prev) => {
-      const exists = prev.includes(eventId);
-      showToast(
-        exists ? 'Removed from saved events.' : 'Saved to your personal list.'
-      );
-      return exists
+    const currentlySaved = savedIds.includes(eventId);
+    setSavedIds((prev) =>
+      prev.includes(eventId)
         ? prev.filter((id) => id !== eventId)
-        : [...prev, eventId];
-    });
+        : [...prev, eventId]
+    );
+    showToast(
+      currentlySaved
+        ? 'Removed from saved events.'
+        : 'Saved to your personal list.'
+    );
   };
 
   // Open Event Details
@@ -155,23 +188,39 @@ export default function App() {
   // Org Admin Create / Edit / Cancel
   const handleSubmitOrgEvent = async (submittedEvent) => {
     try {
-      const saved = await apiFetch('/events', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: submittedEvent.title,
-          subtitle: submittedEvent.subtitle || '',
-          category: submittedEvent.category,
-          eventDate: submittedEvent.date || submittedEvent.eventDate || submittedEvent.event_date,
-          startTime: submittedEvent.startTime || submittedEvent.start_time,
-          endTime: submittedEvent.endTime || submittedEvent.end_time,
-          venue: submittedEvent.venue,
-          description: submittedEvent.description,
-          notes: submittedEvent.notes || '',
-          contactPerson: submittedEvent.contactPerson || submittedEvent.contact_person || currentUser?.name || '',
-          contactRole: submittedEvent.contactRole || submittedEvent.contact_role || 'Organization Admin',
-          contactEmail: submittedEvent.contactEmail || submittedEvent.contact_email || currentUser?.email || '',
-        }),
-      });
+      const saved = normalizeEvent(
+        await apiFetch('/events', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: submittedEvent.title,
+            subtitle: submittedEvent.subtitle || '',
+            category: submittedEvent.category,
+            eventDate:
+              submittedEvent.date ||
+              submittedEvent.eventDate ||
+              submittedEvent.event_date,
+            startTime: submittedEvent.startTime || submittedEvent.start_time,
+            endTime: submittedEvent.endTime || submittedEvent.end_time,
+            venue: submittedEvent.venue,
+            description: submittedEvent.description,
+            notes: submittedEvent.notes || '',
+            contactPerson:
+              submittedEvent.contactPerson ||
+              submittedEvent.contact_person ||
+              currentUser?.name ||
+              '',
+            contactRole:
+              submittedEvent.contactRole ||
+              submittedEvent.contact_role ||
+              'Organization Admin',
+            contactEmail:
+              submittedEvent.contactEmail ||
+              submittedEvent.contact_email ||
+              currentUser?.email ||
+              '',
+          }),
+        })
+      );
 
       setEvents((prev) => {
         const exists = prev.some((e) => e.id === saved.id);
@@ -206,13 +255,15 @@ export default function App() {
   // LSG Super Admin Approve / Remove
   const handleApproveEvent = async (eventId) => {
     try {
-      const updated = await apiFetch(`/events/${eventId}/moderate`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          action: 'Approved',
-          reason: 'Schedule and organizer details verified.',
-        }),
-      });
+      const updated = normalizeEvent(
+        await apiFetch(`/events/${eventId}/moderate`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            action: 'Approved',
+            reason: 'Schedule and organizer details verified.',
+          }),
+        })
+      );
 
       setEvents((prev) =>
         prev.map((ev) => (ev.id === eventId ? { ...ev, ...updated } : ev))
@@ -240,13 +291,15 @@ export default function App() {
 
   const handleRemoveEvent = async (eventId, reason) => {
     try {
-      const updated = await apiFetch(`/events/${eventId}/moderate`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          action: 'Removed',
-          reason,
-        }),
-      });
+      const updated = normalizeEvent(
+        await apiFetch(`/events/${eventId}/moderate`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            action: 'Removed',
+            reason,
+          }),
+        })
+      );
 
       setEvents((prev) =>
         prev.map((ev) => (ev.id === eventId ? { ...ev, ...updated } : ev))
